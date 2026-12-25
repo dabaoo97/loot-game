@@ -2,9 +2,9 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="claude:search" content="《再一場就睡》暗黑風刷寶網頁小遊戲。拖曳或用 WASD 移動，技能自動施放，分岔地圖、裝備符文、首領戰。">
+<meta name="claude:search" content="《摸魚打寶》暗黑風刷寶網頁小遊戲。拖曳或用 WASD 移動，技能自動施放，分岔地圖、裝備符文、首領戰。">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>再一場就睡</title>
+<title>摸魚打寶</title>
 <style>
 html,body{margin:0;height:100%;background:#111;color:#3c2a52;font-family:system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
 canvas{display:block;width:100%;height:100%;touch-action:none}
@@ -128,6 +128,18 @@ body.flat #ult.ready{border-color:#ffd45a}
 #menu #list .chaps .row{display:flex;gap:8px}#menu #list .chaps .row button{flex:1;min-width:0;width:auto;margin:0;padding:8px 2px;background:#5a7fd0;border-color:#486ab8;color:#fff;font-size:13px;text-align:center}
 #menu #list .chaps .row button i{display:block;font-style:normal;font-size:22px;font-weight:bold;line-height:1.1}
 #menu #list h3.newrun small{display:block;font-weight:normal;font-size:12px}
+#splash{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;text-align:center;background:linear-gradient(#9fc4e6,#d8e8f8);color:#6b2f6b;cursor:pointer}
+#splash[hidden]{display:none}
+#splash h1{font-size:42px;margin:0 0 28px}
+#splash button{font-size:22px;padding:16px 34px;border-radius:40px;background:#e8873a;border:4px solid #fff6e6;color:#fff;cursor:pointer}
+#splash p{font-size:14px;margin-top:18px;opacity:.8}
+.how{display:flex;gap:8px;margin:4px 0 12px}
+.how div{flex:1;background:#fff;border:2px solid #cdbfdc;border-radius:12px;padding:8px 4px;font-size:13px;line-height:1.5}
+.how b{display:block;font-size:16px;color:#6b2f6b}
+.goal{font-size:15px;margin-bottom:10px}
+.hotkeys{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 12px;font-size:13px;margin-bottom:10px}
+.hotkeys kbd{display:inline-block;min-width:1.6em;padding:1px 6px;margin-right:4px;border:2px solid #cdbfdc;border-bottom-width:4px;border-radius:6px;background:#fff;font:inherit;font-size:12px}
+@media (pointer:coarse){.hotkeys{display:none}}
 </style>
 </head>
 <body>
@@ -138,6 +150,7 @@ body.flat #ult.ready{border-color:#ffd45a}
 <div id="items" hidden></div>
 <button id="helpBtn" hidden>快捷鍵</button>
 <button id="escBtn" hidden>選單</button>
+<div id="splash"><div><h1>摸魚打寶</h1><button id="splashBtn">▶ 點一下開始</button></div></div>
 <button id="sndBtn">聲音</button>
 <div id="menu"><button id="menuHelp" hidden>快捷鍵</button><div id="sheet"><h2 id="title"></h2><p id="info"></p><div id="list"></div></div></div>
 <div id="pause" hidden><b>已暫停</b><span>點一下畫面或按任意鍵繼續</span></div>
@@ -146,7 +159,7 @@ body.flat #ult.ready{border-color:#ffd45a}
 const cv = document.getElementById('c'), g = cv.getContext('2d');
 const $ = id => document.getElementById(id);
 const menu = $('menu'), ultBtn = $('ult'), bagBtn = $('bagBtn');
-const VERSION = 'v0.65';
+const VERSION = 'v0.69';
 let FLAT = true; // 全章節：扁平繪本畫風
 document.getElementById('ver').textContent = VERSION;
 const ULT_MAX = 7;
@@ -473,7 +486,7 @@ function resume() { $('sndBtn').hidden = false; document.getElementById('dodge')
 // 戰鬥中或地圖、獎勵等畫面按 Esc 開啟；首頁與結算畫面沒有
 function openEsc() {
   const inPlay = state === 'play', back = inPlay ? resume : redraw;
-  if (!back || (!inPlay && $('title').textContent === '再一場就睡')) return;
+  if (!back || (!inPlay && $('title').textContent === '摸魚打寶')) return;
   const y = menu.scrollTop;
   const leave = () => { back(); if (!inPlay) menu.scrollTop = y; };
   const page = (title, info, rows, onBack) => {
@@ -590,6 +603,7 @@ function padBack() {
   if (b) b.click();
 }
 function padPress(i) {
+  if (!splash.hidden) { splash.hidden = true; audioStart(); return; }
   if (state === 'pause') return unpause();
   if (state === 'play') {
     if (i === 0 || i === 5) dodge();
@@ -1057,6 +1071,10 @@ addEventListener('click', e => {
   e.preventDefault(); e.stopPropagation(); box.dismiss();
 }, true);
 addEventListener('pointerdown', audioStart, true); addEventListener('keydown', audioStart, true);
+// 開場畫面：瀏覽器要等玩家點擊或按鍵後才能出聲，先收一次再進首頁
+const splash = document.getElementById('splash');
+splash.addEventListener('click', () => { audioStart(); splash.hidden = true; });
+addEventListener('keydown', e => { if (splash.hidden) return; e.preventDefault(); e.stopImmediatePropagation(); splash.hidden = true; }, true);
 
 // ---------- 符文：鑲在技能符石上，每顆 2 孔 ----------
 const RUNES = {
@@ -1522,7 +1540,10 @@ function newRun() {
   bag = []; bagFilter = 'all'; bagSort = 'rarity'; bagMax = BAG_BASE; gear = {}; gold = 0; pact = 0; ultLv = 1; ultEvo = []; upCount = 0; forgeBack = null; pouch = {}; gemBag = {}; fox = false; foxP = null; inv = { potion: 1, bomb: 0, hour: 0, shield: 0 }; refreshSkills();
   stage = 1; chapter = 0; floor = 0; col = -1; cleared = 0; makeMap(); p = { x: W / 2, y: H / 2, hp: 100 };
   const locked = UNLOCKS.length - unlockedN(), saved = readRun();
-  showMenu('再一場就睡', '拖曳移動（電腦用 WASD），攻擊自動。<br>共 ' + CHAPTERS.length + ' 章，在地圖上選路，每章最後是首領。<br>紅色圈線是預警，快躲開。<br>快捷鍵：Shift 閃避、空白鍵大招、B 背包、H 說明、M 靜音。<br>' + (locked ? '<small>還有 ' + locked + ' 項未解鎖，每通過 ' + UNLOCK_EVERY + ' 個節點解鎖一項，倒下也保留。</small>' : '<small>全部解鎖了</small>') + '<br><br>',
+  showMenu('摸魚打寶', '<div class="how"><div><b>移動</b>拖曳或 WASD</div><div><b>攻擊</b>技能自動施放</div><div><b>閃躲</b>看到紅圈快跑</div></div>'
+    + '<div class="goal">共 ' + CHAPTERS.length + ' 章，自己選路線，打倒每章首領</div>'
+    + '<div class="hotkeys">' + [['Shift', '閃避'], ['空白', '大招'], ['B', '背包'], ['H', '說明'], ['M', '靜音']].map(([k, n]) => '<span><kbd>' + k + '</kbd>' + n + '</span>').join('') + '</div>'
+    + '<small>' + (locked ? '還有 ' + locked + ' 項未解鎖，每通過 ' + UNLOCK_EVERY + ' 個節點解鎖一項' : '全部解鎖了') + '</small>',
     [
      ...openSkills().map(k => [SKILLS[k][0], SKILLS[k][1], () => { gear.k1 = makeStone(1, k); refreshSkills(); pickUlt(); }, undefined, svg(SKILL_ART[k])]),
      ['搭配圖鑑', '', () => openCodex(newRun)], [meta.muted ? '開啟聲音' : '關閉聲音', '', () => { toggleSound(); newRun(); }]]);
